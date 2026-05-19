@@ -165,15 +165,226 @@
   <a href="https://wa.me/628979879518?text=Halo%20Yandra,%20saya%20mau%20tanya%20soal%20rumah"
      target="_blank" class="wa-float">
     <svg viewBox="0 0 24 24">
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.472-.148-.672.15-.197.297.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.672-1.62-.921-2.221-.242-.579-.487-.5-.672-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.271.296-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.626.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0.16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.868 11.868 0 0020.885 3.488z"/>
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.472-.148-.672.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.672-1.62-.921-2.221-.242-.579-.487-.5-.672-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.271.296-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.626.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0.16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.868 11.868 0 0020.885 3.488z"/>
     </svg>
   </a>
 
   <div class="zoom-popup" id="zoomPopup" onclick="closeZoom()">
     <span class="zoom-close">&times;</span>
     <img id="zoomImg" src="">
-  </di
+  </div>
+
   <script>
+    const API_URL = '/api/getdata';
+    let allData = [];
+    let activeTab = 'all';
+
+    async function loadData() {
+      try {
+        const res = await fetch(API_URL, {cache: 'no-store'});
+        if (!res.ok) throw new Error('Gagal fetch data');
+        allData = await res.json();
+        populateLokasiFilter();
+        applyFilter();
+      } catch (err) {
+        document.getElementById('data').innerHTML = '<div class="error"><b>❌ Gagal load data</b><br>' + err.message + '</div>';
+        document.getElementById('resultCount').innerHTML = '';
+      }
+    }
+
+    function populateLokasiFilter() {
+      const lokasiSet = new Set();
+      allData.forEach(item => {
+        if (item.lokasi) lokasiSet.add(item.lokasi);
+      });
+      const select = document.getElementById('lokasiFilter');
+      select.innerHTML = '<option value="">Semua Lokasi</option>';
+      lokasiSet.forEach(lokasi => {
+        select.innerHTML += `<option value="${lokasi}">${lokasi}</option>`;
+      });
+    }
+
+    function renderData(data) {
+      const dataDiv = document.getElementById('data');
+      const resultCount = document.getElementById('resultCount');
+      
+      resultCount.innerHTML = `Ditemukan <b>${data.length}</b> rumah di kategori <b>${activeTab === 'all' ? 'Semua' : activeTab}</b>`;
+
+      if (!data || data.length === 0) {
+        dataDiv.innerHTML = '<div class="no-result">Data tidak ditemukan</div>';
+        return;
+      }
+
+      let html = '';
+      data.forEach((item, index) => {
+        const nama = item.nama || '-';
+        const harga = item.harga || '-';
+        const luas = item.luas || '-';
+        const lokasi = item.lokasi || '-';
+        const status = (item.status || 'ready').toLowerCase().trim();
+        const unggulan = item.unggulan && item.unggulan.toLowerCase().trim() === 'ya';
+        const promo = item.promo || '';
+        
+        let slider = '';
+        [item.foto1, item.foto2, item.foto3, item.foto4].forEach(foto => {
+          if (foto && foto.trim()) {
+            slider += `<img src="${foto.trim()}" loading="lazy" onclick="openZoom('${foto.trim()}')">`;
+          }
+        });
+
+        const waLink = `https://wa.me/628979879518?text=Halo%20Yandra,%20saya%20tertarik%20dengan%20${encodeURIComponent(nama)}`;
+        const statusBadge = status.includes('progress') || status.includes('80') 
+          ? '<div class="badge-status badge-progress">PRE-PROJECT 80%</div>' 
+          : '<div class="badge-status badge-ready">READY STOCK</div>';
+        const promoBadge = promo ? `<div class="badge-promo">${promo}</div>` : '';
+
+        html += `
+          <div class="card ${unggulan ? 'unggulan' : ''}" style="animation-delay:${index*0.08}s">
+            ${statusBadge}
+            ${promoBadge}
+            ${unggulan ? '<div class="badge-hot">🔥 HOT</div>' : ''}
+            <h3>${nama}</h3>
+            <p><b>Harga:</b> ${harga}</p>
+            <p><b>Luas:</b> ${luas}</p>
+            <p><b>Lokasi:</b> ${lokasi}</p>
+            ${slider ? `<div class="slider">${slider}</div>` : ''}
+            <div class="card-actions">
+              <a href="${waLink}" target="_blank" class="wa-btn">Hubungi via WhatsApp</a>
+              <button class="share-card-btn" onclick="shareCard('${nama}','${harga}','${lokasi}')">Share</button>
+            </div>
+          </div>
+        `;
+      });
+      
+      dataDiv.innerHTML = html;
+    }
+
+    function applyFilter() {
+      const search = document.getElementById('searchInput').value.toLowerCase().trim();
+      const lokasi = document.getElementById('lokasiFilter').value;
+      const hargaFilter = document.getElementById('hargaFilter').value;
+      const sort = document.getElementById('sortFilter').value;
+
+      let filtered = allData.filter(item => {
+        const namaMatch = (item.nama || '').toLowerCase().includes(search);
+        const lokasiMatch = !lokasi || item.lokasi === lokasi;
+        let hargaMatch = true;
+        
+        if (hargaFilter) {
+          const [min, max] = hargaFilter.split('-').map(Number);
+          const hargaNum = parseHarga(item.harga);
+          hargaMatch = hargaNum >= min * 1000000 && hargaNum <= max * 1000000;
+        }
+
+        let tabMatch = true;
+        if (activeTab === 'ready') tabMatch = (item.status || '').toLowerCase().includes('ready');
+        if (activeTab === 'progress') tabMatch = (item.status || '').toLowerCase().includes('progress');
+        if (activeTab === 'dp') tabMatch = parseHarga(item.dp) > 0 && parseHarga(item.dp) <= 14000000;
+
+        return namaMatch && lokasiMatch && hargaMatch && tabMatch;
+      });
+
+      if (sort === 'asc') filtered.sort((a, b) => parseHarga(a.harga) - parseHarga(b.harga));
+      if (sort === 'desc') filtered.sort((a, b) => parseHarga(b.harga) - parseHarga(a.harga));
+
+      renderData(filtered);
+    }
+
+    function parseHarga(hargaStr) {
+      if (!hargaStr) return 0;
+      hargaStr = hargaStr.toLowerCase().trim();
+      let num = parseInt(hargaStr.replace(/[^0-9]/g, ''));
+      if (isNaN(num)) num = 0;
+      if (hargaStr.includes('jt')) num = num * 1000000;
+      if (hargaStr.includes('rb')) num = num * 1000;
+      return num;
+    }
+
+    function resetFilter() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('lokasiFilter').value = '';
+      document.getElementById('hargaFilter').value = '';
+      document.getElementById('sortFilter').value = '';
+      activeTab = 'all';
+      document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+        btn.classList.remove('active');
+        if (i === 0) btn.classList.add('active');
+      });
+      renderData(allData);
+    }
+
+    function switchTab(tab, event) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+      applyFilter();
+    }
+
+    function toggleFilter() {
+      document.getElementById('filterBox').classList.toggle('show');
+      document.querySelector('.filter-toggle .arrow').classList.toggle('active');
+    }
+
+    function toggleTheme() {
+      const body = document.documentElement;
+      const btn = document.querySelector('.theme-btn');
+      if (body.getAttribute('data-theme') === 'dark') {
+        body.removeAttribute('data-theme');
+        btn.textContent = '🌙 Mode Gelap';
+        localStorage.setItem('theme', 'light');
+      } else {
+        body.setAttribute('data-theme', 'dark');
+        btn.textContent = '☀️ Mode Terang';
+        localStorage.setItem('theme', 'dark');
+      }
+    }
+
+    function shareWebsite() {
+      const shareData = {
+        title: 'Yandra Engineer - Daftar Rumah',
+        text: 'Cek daftar rumah subsidi & komersil di Sumatera Barat',
+        url: window.location.href
+      };
+      if (navigator.share) {
+        navigator.share(shareData);
+      } else {
+        navigator.clipboard.writeText(window.location.href);
+        alert('Link sudah dicopy! Tinggal paste ke WA/IG');
+      }
+    }
+
+    function shareCard(nama, harga, lokasi) {
+      const text = `Lihat rumah ini bro!\n\n${nama}\nHarga: ${harga}\nLokasi: ${lokasi}\n\n${window.location.href}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    function openZoom(src) {
+      document.getElementById('zoomPopup').classList.add('show');
+      document.getElementById('zoomImg').src = src;
+    }
+
+    function closeZoom() {
+      document.getElementById('zoomPopup').classList.remove('show');
+    }
+
+    document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+    document.addEventListener('selectstart', function(e) { e.preventDefault(); });
+
+    window.toggleTheme = toggleTheme;
+    window.toggleFilter = toggleFilter;
+    window.switchTab = switchTab;
+    window.applyFilter = applyFilter;
+    window.resetFilter = resetFilter;
+    window.shareWebsite = shareWebsite;
+    window.shareCard = shareCard;
+    window.openZoom = openZoom;
+    window.closeZoom = closeZoom;
+
+    window.onload = function() {
+      console.log('window.onload fired');
+      loadData();
+    };
+  </script>
 
   <footer style="margin-top: 60px; padding: 30px 20px; background: #f8f9fa; text-align: center; border-top: 1px solid #e0e0e0;">
     <h3 style="margin-bottom: 10px; font-size: 18px; color: #333;">Tentang Yandra Properti Sumbar</h3>
